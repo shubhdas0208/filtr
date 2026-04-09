@@ -382,10 +382,18 @@ export default function Home() {
     const formData = new FormData()
     files.forEach(file => formData.append('files', file))
     try {
-      await fetch(`${API_BASE}/health`).catch(() => {})
-      await new Promise(resolve => setTimeout(resolve, 3000))
+      // Wake up backend — retry health check up to 120s for Render cold start
+      let backendAwake = false
+      for (let i = 0; i < 40; i++) {
+        try {
+          const hc = await fetch(`${API_BASE}/health`, { signal: AbortSignal.timeout(5000) })
+          if (hc.ok) { backendAwake = true; break }
+        } catch {}
+        await new Promise(resolve => setTimeout(resolve, 3000))
+      }
+      if (!backendAwake) throw new Error('Backend is waking up — please try again in a minute.')
       setCurrentStage('indexing'); setFillPct(33); startCountdown(60); crawlFill(58)
-      const res = await fetch(`${API_BASE}/ingest`, { method: 'POST', body: formData })
+      const res = await fetch(`${API_BASE}/ingest`, { method: 'POST', body: formData, signal: AbortSignal.timeout(120000) })
       if (!res.ok) { const err = await res.json(); throw new Error(err.detail || 'Upload failed') }
       const data = await res.json()
       setSessionId(data.session_id); setUploadResults(data.files)

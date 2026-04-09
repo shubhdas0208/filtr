@@ -116,7 +116,7 @@ Free Gemini tier = 15 RPM per account. At 5+ concurrent users, quota exhausts in
 | Vector DB | Pinecone (free starter, cosine similarity) |
 | Deploy — frontend | Vercel |
 | Deploy — backend | Render (free tier, port 10000) |
-| Keepalive | cron-job.org pinging `/health` every 14 mins |
+| Keepalive | UptimeRobot pinging `/health` every 14 mins |
 
 ---
 
@@ -197,7 +197,7 @@ Open: `http://localhost:3000`
 2. Root directory: `frontend`
 3. Add env var: `NEXT_PUBLIC_API_URL=https://your-render-url.onrender.com`
 
-**Note:** Render free tier sleeps after 15 mins of inactivity. First load takes 60-120s. Set up a keepalive cron job hitting `/health` every 14 mins to avoid this.
+**Note:** Render free tier sleeps after 15 mins of inactivity. First load takes 60-120s. Set up an UptimeRobot monitor hitting `/health` every 14 mins to avoid this.
 
 ---
 

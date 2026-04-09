@@ -44,7 +44,7 @@ app.add_middleware(
 
 
 # ── Health ───────────────────────────────────────────────────────────────────
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
 def health():
     return {
         "status": "ok",
@@ -87,7 +87,13 @@ async def ingest(
             file_results.append({"file": filename, "chunks": 0, "warning": "No parseable content found."})
             continue
 
-        count = store_chunks(chunks, source_file=filename, session_id=session_id)
+        try:
+            count = store_chunks(chunks, source_file=filename, session_id=session_id)
+        except NoAvailableKeyError as e:
+            raise HTTPException(status_code=503, detail=str(e))
+        except Exception as e:
+            logger.error(f"store_chunks failed for {filename}: {e}")
+            raise HTTPException(status_code=500, detail=f"Embedding failed for {filename}: {str(e)}")
         total_chunks += count
         file_results.append({"file": filename, "chunks": count})
 

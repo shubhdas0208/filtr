@@ -1,9 +1,12 @@
 import os
 import uuid
+import logging
 import requests
 from typing import List, Dict
 from pinecone import Pinecone
 from key_pool import key_pool, NoAvailableKeyError
+
+logger = logging.getLogger(__name__)
 
 # ── Source type retrieval weights ─────────────────────────────────────────────
 # Jira and transcripts are more information-dense than Slack messages.
@@ -51,6 +54,8 @@ def embed_single(text: str, task_type: str = "retrieval_document") -> List[float
 
 def embed_texts(texts: List[str]) -> List[List[float]]:
     """Batch embed all texts in a single API call with key pool rotation."""
+    # Filter out empty/whitespace-only texts — Gemini 400s on empty strings
+    cleaned = [t if t.strip() else "empty" for t in texts]
     for attempt in range(4):
         key = key_pool.get_key("gemini")
         url = (
@@ -64,13 +69,15 @@ def embed_texts(texts: List[str]) -> List[List[float]]:
                 "taskType": "retrieval_document",
                 "outputDimensionality": 768
             }
-            for t in texts
+            for t in cleaned
         ]
         response = requests.post(url, json={"requests": reqs})
         if response.status_code == 429:
             key_pool.mark_429("gemini", key)
             continue
-        response.raise_for_status()
+        if not response.ok:
+            logger.error(f"Gemini batch embed {response.status_code}: {response.text[:500]}")
+            response.raise_for_status()
         return [e["values"] for e in response.json()["embeddings"]]
     raise NoAvailableKeyError("All Gemini keys are cooling down. Try in 60s.")
 
